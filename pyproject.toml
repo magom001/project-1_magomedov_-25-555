@@ -1,5 +1,5 @@
 [project]
-name = "project1-magomedov-М25-555"
+name = "project1_magomedov_М25-555"
 version = "0.1.0"
 description = ""
 authors = [
@@ -24,7 +24,7 @@ build-backend = "poetry.core.masonry.api"
 [tool.ruff]
 line-length = 88
 target-version = "py311"
-exclude = ["venv", ".venv", "dist", "__pycache__"]
+exclude = ["venv", ".venv", "dist", "__pycache__", "labyrinth_game/constants.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
