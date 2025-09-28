@@ -2,7 +2,32 @@
 import math
 from typing import Any, Dict
 
-from .constants import ROOMS
+from .constants import (
+    EVENT_TYPE_FIND_COIN,
+    EVENT_TYPE_SCARE,
+    EVENT_TYPE_TRIGGER_TRAP,
+    HELP_COMMAND_WIDTH,
+    PSEUDO_RANDOM_SCALE_FACTOR,
+    PSEUDO_RANDOM_SEED_MULTIPLIER,
+    RANDOM_EVENT_PROBABILITY_RANGE,
+    RANDOM_EVENT_SEED_OFFSET,
+    RANDOM_EVENT_TRIGGER_VALUE,
+    RANDOM_EVENT_TYPE_RANGE,
+    ROOMS,
+    TRAP_DAMAGE_RANGE,
+    TRAP_DAMAGE_SEED_OFFSET,
+    TRAP_DEATH_THRESHOLD,
+)
+
+
+def increment_steps_taken(game_state: Dict[str, Any]) -> None:
+    """
+    Увеличивает счетчик шагов игрока на 1.
+    
+    Args:
+        game_state (Dict[str, Any]): Словарь состояния игры
+    """
+    game_state['steps_taken'] += 1
 
 
 def describe_current_room(game_state: Dict[str, Any]) -> None:
@@ -44,26 +69,19 @@ def solve_puzzle(game_state: Dict[str, Any]) -> None:
         print("Загадок здесь нет.")
         return
     
-    question, correct_answer = room_data['puzzle']
+    question, valid_answers = room_data['puzzle']
     
     print(question)
     
     user_answer = input("Ваш ответ: ").strip().lower()
     
-    # Создаем список возможных правильных ответов (основной + альтернативные)
-    valid_answers = [correct_answer.lower()]
+    normalized_answers = [answer.lower() for answer in valid_answers]
     
-    # Добавляем альтернативные варианты для ответа '10'
-    if correct_answer.lower() == '10':
-        valid_answers.extend(['десять', 'ten'])
-    
-    # Проверяем, есть ли пользовательский ответ в списке правильных
-    if user_answer in valid_answers:
+    if user_answer in normalized_answers:
         print("Правильно! Загадка решена!")
         
         room_data['puzzle'] = None
         
-        # Обновленная система наград в зависимости от комнаты
         reward_map = {
             'hall': 'treasure_key',
             'library': 'rusty_key',
@@ -81,7 +99,6 @@ def solve_puzzle(game_state: Dict[str, Any]) -> None:
     else:
         print("Неверно. Попробуйте снова.")
         
-        # Если игрок дает неверный ответ в trap_room, вызываем ловушку
         if current_room_key == 'trap_room':
             print("Неправильный ответ активирует защитную систему комнаты!")
             trigger_trap(game_state)
@@ -114,15 +131,17 @@ def attempt_open_treasure(game_state: Dict[str, Any]) -> None:
         return
     
     if room_data['puzzle']:
-        puzzle, correct_code = room_data['puzzle']
+        puzzle, valid_codes = room_data['puzzle']
         print("Сундук заперт. Попробовать ввести код? (да/нет)")
         response = input().strip().lower()
     
         if response in ['да', 'yes']:
             print(puzzle)
-            code = input("Введите код: ").strip()
+            code = input("Введите код: ").strip().lower()
             
-            if code == correct_code:
+            normalized_codes = [c.lower() for c in valid_codes]
+            
+            if code in normalized_codes:
                     print("Код верен! Сундук открывается!")
                     
                     room_data['items'].remove('treasure chest')
@@ -143,7 +162,7 @@ def show_help(commands):
     """
     print("\nДоступные команды:")
     for command, description in commands.items():
-        print(f"  {command:<16} - {description}") 
+        print(f"  {command:<{HELP_COMMAND_WIDTH}} - {description}") 
 
 def pseudo_random(seed: int, modulo: int) -> int:
     """
@@ -156,16 +175,12 @@ def pseudo_random(seed: int, modulo: int) -> int:
     Returns:
         int: Псевдослучайное число в диапазоне [0, modulo)
     """
-    # Берем синус от seed, умноженного на большое число с дробной частью
-    sin_value = math.sin(seed * 12.9898)
+    sin_value = math.sin(seed * PSEUDO_RANDOM_SEED_MULTIPLIER)
     
-    # Умножаем на другое большое число для "размазывания" значений
-    scaled_value = sin_value * 43758.5453
+    scaled_value = sin_value * PSEUDO_RANDOM_SCALE_FACTOR
     
-    # Получаем дробную часть
     fractional_part = scaled_value - math.floor(scaled_value)
     
-    # Приводим к нужному диапазону и возвращаем целое число
     return int(fractional_part * modulo)
 
 
@@ -181,17 +196,14 @@ def trigger_trap(game_state: Dict[str, Any]) -> None:
     inventory = game_state['player_inventory']
     steps = game_state['steps_taken']
     
-    # Проверяем, есть ли предметы в инвентаре
     if inventory:
-        # Выбираем случайный предмет для удаления
         random_index = pseudo_random(steps, len(inventory))
         lost_item = inventory.pop(random_index)
         print(f"В панике вы роняете {lost_item} и теряете его!")
     else:
-        # Если инвентарь пуст, игрок получает "урон"
-        damage_roll = pseudo_random(steps + 1, 10)  # Генерируем число от 0 до 9
+        damage_roll = pseudo_random(steps + TRAP_DAMAGE_SEED_OFFSET, TRAP_DAMAGE_RANGE)
         
-        if damage_roll < 3:  # Если число меньше 3 - игра заканчивается
+        if damage_roll < TRAP_DEATH_THRESHOLD:
             print("Ловушка оказалась смертельной! Вы погибли...")
             print("ПОРАЖЕНИЕ!")
             game_state['game_over'] = True
@@ -211,22 +223,20 @@ def random_event(game_state: Dict[str, Any]) -> None:
     current_room = game_state['current_room']
     inventory = game_state['player_inventory']
     
-    # Определяем, произойдет ли событие (низкая вероятность)
-    event_chance = pseudo_random(steps, 10)
+    event_chance = pseudo_random(steps, RANDOM_EVENT_PROBABILITY_RANGE)
     
-    if event_chance == 0:  # Событие происходит только если результат равен 0
-        # Выбираем тип события
-        event_type = pseudo_random(steps + 5, 3)  # От 0 до 2
+    if event_chance == RANDOM_EVENT_TRIGGER_VALUE:
+        event_type = pseudo_random(steps + RANDOM_EVENT_SEED_OFFSET, 
+                                   RANDOM_EVENT_TYPE_RANGE)
         
-        if event_type == 0:  # Сценарий 1: Находка
+        if event_type == EVENT_TYPE_FIND_COIN:
             print("\nВы замечаете что-то блестящее на полу...")
             print("Это монетка! Кто-то должно быть уронил ее здесь.")
-            # Добавляем монетку в текущую комнату
             room_data = ROOMS[current_room]
             if 'coin' not in room_data['items']:
                 room_data['items'].append('coin')
             
-        elif event_type == 1:  # Сценарий 2: Испуг
+        elif event_type == EVENT_TYPE_SCARE:
             print("\nВы слышите тихий шорох в темноте...")
             print("Что-то движется в тенях!")
             
@@ -236,8 +246,7 @@ def random_event(game_state: Dict[str, Any]) -> None:
             else:
                 print("Вы замираете от страха, но звук стихает.")
             
-        elif event_type == 2:  # Сценарий 3: Срабатывание ловушки
-            # Проверяем условия для срабатывания ловушки
+        elif event_type == EVENT_TYPE_TRIGGER_TRAP:
             if current_room == 'trap_room' and 'torch' not in inventory:
                 print("\nВ темноте вы не заметили подозрительную плитку на полу...")
                 print("КЛИК! Вы наступили на ловушку!")

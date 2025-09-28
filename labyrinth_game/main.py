@@ -2,7 +2,7 @@
 
 from typing import Any, Dict
 
-from .constants import COMMANDS
+from .constants import COMMANDS, DIRECTION_COMMANDS, DIRECTION_NORTH
 from .player_actions import move_player, show_inventory, take_item, use_item
 from .utils import (
     attempt_open_treasure,
@@ -18,8 +18,6 @@ game_state: Dict[str, Any] = {
     'game_over': False, # Значения окончания игры
     'steps_taken': 0 # Количество шагов
 }
-
-DIRECTION_COMMANDS = {'north', 'south', 'east', 'west'}
 
 def process_command(game_state: Dict[str, Any], command: str) -> None:
     """
@@ -51,7 +49,7 @@ def process_command(game_state: Dict[str, Any], command: str) -> None:
             if arg:
                 move_player(game_state, arg)
             else:
-                print("Укажите направление (например, go north)")
+                print(f"Укажите направление (например, go {DIRECTION_NORTH})")
         
         case 'take':
             if arg:
