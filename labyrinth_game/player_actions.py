@@ -3,7 +3,7 @@
 from typing import Any, Dict
 
 from .constants import ROOMS
-from .utils import describe_current_room
+from .utils import describe_current_room, random_event
 
 
 def get_input(prompt: str = "> ") -> str:
@@ -50,11 +50,27 @@ def move_player(game_state: Dict[str, Any], direction: str) -> None:
     room_data = ROOMS[current_room]
     
     if direction in room_data['exits']:
-        game_state['current_room'] = room_data['exits'][direction]
+        next_room = room_data['exits'][direction]
         
-        game_state['steps_taken'] += 1
-        
-        describe_current_room(game_state)
+        if next_room == 'treasure_room':
+            inventory = game_state['player_inventory']
+            
+            if 'treasure_key' in inventory:
+                print("Вы используете найденный ключ, чтобы открыть путь в комнату сокровищ.")
+                game_state['current_room'] = next_room
+                game_state['steps_taken'] += 1
+                describe_current_room(game_state)
+                
+                random_event(game_state)
+            else:
+                print("Дверь заперта. Нужен ключ, чтобы пройти дальше.")
+                return
+        else:
+            game_state['current_room'] = next_room
+            game_state['steps_taken'] += 1
+            describe_current_room(game_state)
+            
+            random_event(game_state)
     else:
         print("Нельзя пойти в этом направлении.")
 
