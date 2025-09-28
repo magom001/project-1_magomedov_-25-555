@@ -56,7 +56,8 @@ def move_player(game_state: Dict[str, Any], direction: str) -> None:
             inventory = game_state['player_inventory']
             
             if 'treasure_key' in inventory:
-                print("Вы используете найденный ключ, чтобы открыть путь в комнату сокровищ.")
+                print("Вы используете найденный ключ, " \
+                "чтобы открыть путь в комнату сокровищ.")
                 game_state['current_room'] = next_room
                 game_state['steps_taken'] += 1
                 describe_current_room(game_state)
