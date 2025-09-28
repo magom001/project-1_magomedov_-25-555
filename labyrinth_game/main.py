@@ -2,6 +2,7 @@
 
 from typing import Any, Dict
 
+from .constants import COMMANDS
 from .player_actions import move_player, show_inventory, take_item, use_item
 from .utils import (
     attempt_open_treasure,
@@ -17,6 +18,8 @@ game_state: Dict[str, Any] = {
     'game_over': False, # Значения окончания игры
     'steps_taken': 0 # Количество шагов
 }
+
+DIRECTION_COMMANDS = {'north', 'south', 'east', 'west'}
 
 def process_command(game_state: Dict[str, Any], command: str) -> None:
     """
@@ -35,6 +38,11 @@ def process_command(game_state: Dict[str, Any], command: str) -> None:
     cmd = parts[0]
     arg = parts[1] if len(parts) > 1 else ""
     
+    # Поддержка односложных команд направления без go
+    if cmd in DIRECTION_COMMANDS:
+        move_player(game_state, cmd)
+        return
+    
     match cmd:
         case 'look':
             describe_current_room(game_state)
@@ -43,14 +51,14 @@ def process_command(game_state: Dict[str, Any], command: str) -> None:
             if arg:
                 move_player(game_state, arg)
             else:
-                print("Specify direction (e.g., go north)")
+                print("Укажите направление (например, go north)")
         
         case 'take':
             if arg:
                 item_name = ' '.join(parts[1:])
                 take_item(game_state, item_name)
             else:
-                print("Specify item to take (e.g., take torch)")
+                print("Укажите предмет для взятия (например, take torch)")
         
         case 'use':
             if arg:
@@ -61,7 +69,7 @@ def process_command(game_state: Dict[str, Any], command: str) -> None:
                 else:
                     use_item(game_state, item_name)
             else:
-                print("Specify item to use (e.g., use torch)")
+                print("Укажите предмет для использования (например, use torch)")
         
         case 'solve':
             if is_in_treasure_room(game_state):
@@ -74,13 +82,13 @@ def process_command(game_state: Dict[str, Any], command: str) -> None:
         
         case 'quit':
             game_state['game_over'] = True
-            print("Goodbye!")
+            print("До свидания!")
         
         case 'help':
-            show_help()
+            show_help(COMMANDS)
         
         case _:
-            print("Unknown command. Type 'help' for available commands.")
+            print("Неизвестная команда. Введите 'help' для списка доступных команд.")
 
 
 def main() -> None:
